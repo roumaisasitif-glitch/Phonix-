@@ -53,34 +53,51 @@ app.get("/api/me", wrap(async (req, res) => {
 }));
 
 app.get("/api/listings", wrap(async (req, res) => {
-  const r = await db.query(`SELECT id,brand,model,price,condition,wilaya,city,phone,description,status,images,
-    owner_id=$1 AS mine FROM listings WHERE status='active' OR owner_id=$1 ORDER BY id DESC LIMIT 60`, [userId(req)]);
+  const r = await db.query(`SELECT l.id,title,category,brand,model,price,currency,condition,wilaya,city,phone,delivery,description,status,images,
+    u.name AS seller, owner_id=$1 AS mine, EXISTS(SELECT 1 FROM favorites f WHERE f.listing_id=l.id AND f.user_id=$1) AS fav
+    FROM listings l JOIN users u ON u.id=owner_id WHERE status='active' OR owner_id=$1 ORDER BY l.id DESC LIMIT 60`, [userId(req)]);
   res.json(r.rows);
 }));
+const COLS = "title,category,brand,model,price,currency,condition,wilaya,city,phone,delivery,description,images".split(",");
 const clean = (b) => {
   const s = (v, n) => String(v || "").trim().slice(0, n);
-  const d = [s(b.brand, 30), s(b.model, 50), Number(b.price), b.condition, Number(b.wilaya), s(b.city, 40), s(b.phone, 10), s(b.description, 600), b.images];
-  const ok = d[0] && d[1] && Number.isInteger(d[2]) && d[2] > 0 && d[2] <= 2000000 && ["new", "used"].includes(d[3]) &&
-    Number.isInteger(d[4]) && d[4] >= 1 && d[4] <= 69 && d[5] && /^0[567]\d{8}$/.test(d[6]) &&
-    Array.isArray(d[8]) && d[8].length >= 1 && d[8].length <= 3 &&
-    d[8].every((i) => typeof i === "string" && i.length < 400000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i));
-  if (ok) d[8] = JSON.stringify(d[8]);
-  return ok ? d : null;
+  const d = { title: s(b.title, 80), category: Number(b.category), brand: s(b.brand, 30), model: s(b.model, 50), price: Number(b.price),
+    currency: b.currency, condition: b.condition, wilaya: Number(b.wilaya) || 0, city: s(b.city, 60), phone: s(b.phone, 16),
+    delivery: s(b.delivery, 120), description: s(b.description, 1000), images: b.images };
+  const ok = d.title.length >= 3 && Number.isInteger(d.category) && d.category >= 0 && d.category <= 10 &&
+    Number.isInteger(d.price) && d.price > 0 && d.price <= 100000000 && ["DZD", "EUR", "USD"].includes(d.currency) &&
+    ["new", "likenew", "used"].includes(d.condition) && Number.isInteger(d.wilaya) && d.wilaya >= 0 && d.wilaya <= 69 &&
+    d.city && /^\+?\d{8,15}$/.test(d.phone) && Array.isArray(d.images) && d.images.length >= 1 && d.images.length <= 3 &&
+    d.images.every((i) => typeof i === "string" && i.length < 400000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(i));
+  if (ok) d.images = JSON.stringify(d.images);
+  return ok ? COLS.map((k) => d[k]) : null;
 };
 app.post("/api/listings", auth(async (req, res) => {
   const d = clean(req.body);
   if (!d) return res.status(400).json({ error: "invalid" });
-  const id = Number(req.body.id) || 0;
+  const id = Number(req.body.id) || 0, n = COLS.length;
   const r = id
-    ? await db.query(`UPDATE listings SET brand=$1,model=$2,price=$3,condition=$4,wilaya=$5,city=$6,phone=$7,description=$8,images=$9
-        WHERE id=$10 AND owner_id=$11`, [...d, id, req.uid])
-    : await db.query(`INSERT INTO listings(brand,model,price,condition,wilaya,city,phone,description,images,owner_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [...d, req.uid]);
+    ? await db.query(`UPDATE listings SET ${COLS.map((k, i) => `${k}=$${i + 1}`)} WHERE id=$${n + 1} AND owner_id=$${n + 2}`, [...d, id, req.uid])
+    : await db.query(`INSERT INTO listings(${COLS},owner_id) VALUES(${[...COLS, 0].map((_, i) => "$" + (i + 1))})`, [...d, req.uid]);
   return r.rowCount ? res.json({ ok: true }) : res.status(403).json({ error: "forbidden" });
+}));
+app.post("/api/favorite", auth(async (req, res) => {
+  const { id, on } = req.body;
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "invalid" });
+  await db.query(on ? "INSERT INTO favorites SELECT $1,id FROM listings WHERE id=$2 ON CONFLICT DO NOTHING"
+    : "DELETE FROM favorites WHERE user_id=$1 AND listing_id=$2", [req.uid, id]);
+  res.json({ ok: true });
+}));
+app.post("/api/report", auth(async (req, res) => {
+  const { id, reason } = req.body;
+  if (!Number.isInteger(id) || !String(reason || "").trim()) return res.status(400).json({ error: "invalid" });
+  await db.query("INSERT INTO reports SELECT $1,id,$3 FROM listings WHERE id=$2 ON CONFLICT DO NOTHING",
+    [req.uid, id, String(reason).trim().slice(0, 300)]);
+  res.json({ ok: true });
 }));
 app.post("/api/action", auth(async (req, res) => {
   const { id, action } = req.body;
-  if (!Number.isInteger(id) || !["delete", "sold", "active"].includes(action)) return res.status(400).json({ error: "invalid" });
+  if (!Number.isInteger(id) || !["delete", "sold", "active", "paused"].includes(action)) return res.status(400).json({ error: "invalid" });
   const r = action === "delete"
     ? await db.query("DELETE FROM listings WHERE id=$1 AND owner_id=$2", [id, req.uid])
     : await db.query("UPDATE listings SET status=$3 WHERE id=$1 AND owner_id=$2", [id, req.uid, action]);
@@ -93,6 +110,11 @@ for (const f of ["index.html", "app.js", "style.css", "manifest.webmanifest", "i
 db.query(`CREATE TABLE IF NOT EXISTS users(id serial PRIMARY KEY, name text NOT NULL, email text UNIQUE NOT NULL, password text NOT NULL);
 CREATE TABLE IF NOT EXISTS listings(id serial PRIMARY KEY, owner_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   brand text NOT NULL, model text NOT NULL, price int NOT NULL, condition text NOT NULL, wilaya int NOT NULL, city text NOT NULL,
-  phone text NOT NULL, description text NOT NULL, images jsonb NOT NULL, status text NOT NULL DEFAULT 'active')`)
-  .then(() => app.listen(PORT, () => console.log("PhoneX on " + PORT)))
+  phone text NOT NULL, description text NOT NULL, images jsonb NOT NULL, status text NOT NULL DEFAULT 'active');
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS title text NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS category int NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'DZD', ADD COLUMN IF NOT EXISTS delivery text NOT NULL DEFAULT '';
+UPDATE listings SET title=brand||' '||model WHERE title='';
+CREATE TABLE IF NOT EXISTS favorites(user_id int REFERENCES users(id) ON DELETE CASCADE, listing_id int REFERENCES listings(id) ON DELETE CASCADE, PRIMARY KEY(user_id,listing_id));
+CREATE TABLE IF NOT EXISTS reports(user_id int REFERENCES users(id) ON DELETE CASCADE, listing_id int REFERENCES listings(id) ON DELETE CASCADE, reason text NOT NULL, PRIMARY KEY(user_id,listing_id))`)
+  .then(() => app.listen(PORT, () => console.log("Market Zone on " + PORT)))
   .catch((e) => { console.error(e); process.exit(1); });

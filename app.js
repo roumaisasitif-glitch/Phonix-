@@ -1,9 +1,57 @@
 const W = "Adrar|أدرار;Chlef|الشلف;Laghouat|الأغواط;Oum El Bouaghi|أم البواقي;Batna|باتنة;Béjaïa|بجاية;Biskra|بسكرة;Béchar|بشار;Blida|البليدة;Bouira|البويرة;Tamanrasset|تمنراست;Tébessa|تبسة;Tlemcen|تلمسان;Tiaret|تيارت;Tizi Ouzou|تيزي وزو;Alger|الجزائر;Djelfa|الجلفة;Jijel|جيجل;Sétif|سطيف;Saïda|سعيدة;Skikda|سكيكدة;Sidi Bel Abbès|سيدي بلعباس;Annaba|عنابة;Guelma|قالمة;Constantine|قسنطينة;Médéa|المدية;Mostaganem|مستغانم;M'Sila|المسيلة;Mascara|معسكر;Ouargla|ورقلة;Oran|وهران;El Bayadh|البيض;Illizi|إليزي;Bordj Bou Arréridj|برج بوعريريج;Boumerdès|بومرداس;El Tarf|الطارف;Tindouf|تندوف;Tissemsilt|تيسمسيلت;El Oued|الوادي;Khenchela|خنشلة;Souk Ahras|سوق أهراس;Tipaza|تيبازة;Mila|ميلة;Aïn Defla|عين الدفلى;Naâma|النعامة;Aïn Témouchent|عين تموشنت;Ghardaïa|غرداية;Relizane|غليزان;Timimoun|تيميمون;Bordj Badji Mokhtar|برج باجي مختار;Ouled Djellal|أولاد جلال;Béni Abbès|بني عباس;In Salah|عين صالح;In Guezzam|عين قزام;Touggourt|تقرت;Djanet|جانت;El Mghair|المغير;El Menia|المنيعة;Aflou|أفلو;Barika|بريكة;El Kantara|القنطرة;Bir El Ater|بئر العاتر;El Aricha|العريشة;Ksar Chellala|قصر الشلالة;Aïn Ouessara|عين وسارة;Messaad|مسعد;Ksar El Boukhari|قصر البخاري;Bou Saâda|بوسعادة;El Abiodh Sidi Cheikh|الأبيض سيدي الشيخ".split(";").map((w) => w.split("|"));
-const T = {
-  ar: { home: "الرئيسية", sell: "بيع", me: "حسابي", search: "ابحث عن هاتف أو ولاية", brand: "الماركة", model: "الطراز", price: "السعر (دج)", city: "المدينة", phone: "الهاتف (05/06/07)", desc: "الوصف", photos: "الصور (1 إلى 3)", used: "مستعمل", new: "جديد", publish: "نشر", save: "حفظ", edit: "تعديل", del: "حذف", sure: "تأكيد حذف الإعلان؟", sold: "تم البيع", active: "إعادة عرض", call: "اتصال", login: "دخول", register: "إنشاء حساب", logout: "خروج", name: "الاسم", email: "البريد", password: "كلمة المرور (8 على الأقل)", empty: "لا توجد إعلانات", error: "تعذر تنفيذ العملية، تحقق من الحقول", da: "دج" },
-  fr: { home: "Accueil", sell: "Vendre", me: "Compte", search: "Chercher un téléphone ou une wilaya", brand: "Marque", model: "Modèle", price: "Prix (DA)", city: "Ville", phone: "Téléphone (05/06/07)", desc: "Description", photos: "Photos (1 à 3)", used: "Occasion", new: "Neuf", publish: "Publier", save: "Enregistrer", edit: "Modifier", del: "Supprimer", sure: "Supprimer cette annonce ?", sold: "Vendu", active: "Réactiver", call: "Appeler", login: "Connexion", register: "Créer un compte", logout: "Déconnexion", name: "Nom", email: "E-mail", password: "Mot de passe (8 min.)", empty: "Aucune annonce", error: "Opération impossible, vérifiez les champs", da: "DA" },
-};
-let lang = localStorage.getItem("lang") || "ar", tab = "home", user = null, items = [], editing = null, q = "";
+const L = ["ar", "fr", "en"];
+const CATS = ["الهواتف الذكية|Smartphones|Smartphones", "الحواسيب|Ordinateurs|Computers", "قطع الحاسوب|Composants PC|PC components", "لوحات المفاتيح والفأرة|Claviers et souris|Keyboards and mice", "السماعات|Casques et écouteurs|Headphones", "الساعات الذكية|Montres connectées|Smartwatches", "الشواحن والكابلات|Chargeurs et câbles|Chargers and cables", "إكسسوارات الهاتف|Accessoires téléphone|Phone accessories", "السكوترات الكهربائية|Trottinettes électriques|Electric scooters", "إكسسوارات الألعاب|Accessoires gaming|Gaming accessories", "إلكترونيات أخرى|Autre électronique|Other electronics"].map((c) => c.split("|"));
+const S = `home|الرئيسية|Accueil|Home
+cats|الفئات|Catégories|Categories
+sell|أضف|Ajouter|Add
+favs|المفضلة|Favoris|Favorites
+me|حسابي|Profil|Profile
+search|ابحث بالاسم أو الماركة أو المكان|Nom, marque ou lieu|Name, brand or place
+title|عنوان الإعلان|Titre|Title
+category|الفئة|Catégorie|Category
+brand|الماركة|Marque|Brand
+model|الطراز|Modèle|Model
+price|السعر|Prix|Price
+city|المدينة والبلد|Ville et pays|City and country
+wilaya|الولاية (للجزائر)|Wilaya (Algérie)|Wilaya (Algeria)
+phone|رقم الهاتف|Téléphone|Phone
+delivery|التوصيل (اختياري)|Livraison (facultatif)|Delivery (optional)
+description|الوصف|Description|Description
+photos|الصور (1 إلى 3)|Photos (1 à 3)|Photos (1 to 3)
+new|جديد|Neuf|New
+likenew|كالجديد|Comme neuf|Like new
+used|مستعمل|Occasion|Used
+publish|حفظ ونشر|Publier|Publish
+edit|تعديل|Modifier|Edit
+del|حذف|Supprimer|Delete
+sure|تأكيد الحذف النهائي؟|Supprimer définitivement ?|Delete permanently?
+sold|تم البيع|Vendu|Sold
+paused|متوقف|En pause|Paused
+pause|إيقاف|Pause|Pause
+active|إعادة عرض|Réactiver|Reactivate
+call|اتصال|Appeler|Call
+fav|مفضلة|Favori|Favorite
+report|إبلاغ|Signaler|Report
+why|سبب البلاغ|Motif du signalement|Reason for report
+sent|تم إرسال البلاغ|Signalement envoyé|Report sent
+min|أدنى سعر|Prix min|Min price
+max|أعلى سعر|Prix max|Max price
+newest|الأحدث|Plus récents|Newest
+cheap|الأرخص|Moins chers|Cheapest
+dear|الأغلى|Plus chers|Most expensive
+all|الكل|Tout|All
+clear|مسح الفلاتر|Effacer les filtres|Clear filters
+login|دخول|Connexion|Log in
+register|إنشاء حساب|Créer un compte|Sign up
+logout|خروج|Déconnexion|Log out
+name|الاسم|Nom|Name
+email|البريد|E-mail|Email
+password|كلمة المرور (8 على الأقل)|Mot de passe (8 min.)|Password (8+)
+empty|لا توجد إعلانات|Aucune annonce|No listings
+error|تعذر تنفيذ العملية، تحقق من الحقول|Échec, vérifiez les champs|Failed, check the fields
+about|Market Zone منصة تربط البائعين بالمشترين، ولا تملك المنتجات ولا تتحقق من البائعين.|Market Zone met en relation acheteurs et vendeurs. Elle ne possède pas les produits et ne vérifie pas les vendeurs.|Market Zone connects buyers and sellers. It does not own the products or verify sellers.`.split("\n").map((r) => r.split("|"));
+let lang = localStorage.getItem("lang") || "ar", tab = "home", user = null, items = [], editing = null, f = {};
+const T = () => Object.fromEntries(S.map((r) => [r[0], r[L.indexOf(lang) + 1]]));
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 const api = async (url, body) => {
@@ -11,49 +59,55 @@ const api = async (url, body) => {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 };
-const run = async (fn) => { $("note").textContent = ""; try { await fn(); } catch { $("note").textContent = T[lang].error; } };
+const run = async (fn) => { $("note").textContent = ""; try { await fn(); } catch { $("note").textContent = T().error; } };
 const load = () => run(async () => { user = (await api("me")).user; items = await api("listings"); draw(); });
+const send = (url, body) => run(async () => { await api(url, body); await load(); });
 const shrink = async (file) => {
   const img = await createImageBitmap(file), k = Math.min(1, 900 / Math.max(img.width, img.height));
   const c = el("canvas", { width: img.width * k, height: img.height * k });
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.7);
 };
-const field = (name, type = "text") => el("input", { name, type, placeholder: T[lang][name === "description" ? "desc" : name], value: editing?.[name] ?? "", required: true });
-const select = (name, options) => { const s = el("select", { name }, ...options.map(([value, text]) => el("option", { value, textContent: text }))); if (editing) s.value = editing[name]; return s; };
 const button = (text, onclick) => el("button", { type: "button", textContent: text, onclick });
-const act = (l, action) => run(async () => { await api("action", { id: l.id, action }); await load(); });
+const select = (name, options, value) => { const s = el("select", { name, ariaLabel: name }, ...options.map(([v, t]) => el("option", { value: v, textContent: t }))); if (value !== undefined) s.value = value; return s; };
+const input = (name, type, value = "", required = true) => el("input", { name, type, placeholder: T()[name], value, required });
+const catOptions = () => CATS.map((c, i) => [i, c[L.indexOf(lang)]]);
+const wOptions = () => W.map((w, i) => [i + 1, `${i + 1} - ${w[lang === "ar" ? 1 : 0]}`]);
+const place = (l) => [l.city, l.wilaya ? W[l.wilaya - 1][lang === "ar" ? 1 : 0] : ""].filter(Boolean).join(" · ");
 
 function card(l) {
-  const t = T[lang], w = W[l.wilaya - 1][lang === "ar" ? 1 : 0];
+  const t = T();
   return el("article", {},
-    el("div", { className: "photos" }, ...l.images.map((src) => el("img", { src, alt: l.model }))),
-    el("h2", { textContent: `${l.brand} ${l.model}` }),
-    el("strong", { textContent: `${l.price.toLocaleString("fr-DZ")} ${t.da}` }),
-    el("small", { textContent: `${t[l.condition]} · ${l.city} · ${w}${l.status === "sold" ? " · " + t.sold : ""}` }),
-    el("p", { textContent: l.description }),
+    el("div", { className: "photos" }, ...l.images.map((src) => el("img", { src, alt: l.title, loading: "lazy" }))),
+    el("h2", { textContent: l.title }),
+    el("strong", { textContent: `${l.price.toLocaleString("fr-FR")} ${l.currency}` }),
+    el("small", { textContent: [CATS[l.category][L.indexOf(lang)], t[l.condition], place(l), l.seller, l.status !== "active" && t[l.status]].filter(Boolean).join(" · ") }),
+    el("p", { textContent: [l.brand, l.model, l.description, l.delivery].filter(Boolean).join(" — ") }),
     el("a", { href: "tel:" + l.phone, textContent: t.call }),
+    button((l.fav ? "♥ " : "♡ ") + t.fav, () => user ? send("favorite", { id: l.id, on: !l.fav }) : go("me")),
+    !l.mine && button(t.report, () => { if (!user) return go("me"); const reason = prompt(t.why); if (reason) run(async () => { await api("report", { id: l.id, reason }); $("note").textContent = t.sent; }); }),
     l.mine && button(t.edit, () => { editing = l; tab = "sell"; draw(); }),
-    l.mine && button(l.status === "sold" ? t.active : t.sold, () => act(l, l.status === "sold" ? "active" : "sold")),
-    l.mine && button(t.del, () => confirm(t.sure) && act(l, "delete")));
+    l.mine && button(l.status === "active" ? t.pause : t.active, () => send("action", { id: l.id, action: l.status === "active" ? "paused" : "active" })),
+    l.mine && l.status !== "sold" && button(t.sold, () => send("action", { id: l.id, action: "sold" })),
+    l.mine && button(t.del, () => confirm(t.sure) && send("action", { id: l.id, action: "delete" })));
 }
 function authForm() {
-  const t = T[lang];
-  const form = el("form", {}, el("input", { name: "name", placeholder: t.name }), el("input", { name: "email", type: "email", placeholder: t.email }),
-    el("input", { name: "password", type: "password", placeholder: t.password }));
-  const send = (url) => run(async () => { await api(url, Object.fromEntries(new FormData(form))); tab = "me"; await load(); });
-  form.append(button(t.login, () => send("login")), button(t.register, () => send("register")));
+  const t = T();
+  const form = el("form", {}, input("name", "text", "", false), input("email", "email"), input("password", "password"));
+  const go2 = (url) => run(async () => { await api(url, Object.fromEntries(new FormData(form))); await load(); });
+  form.append(button(t.login, () => go2("login")), button(t.register, () => go2("register")));
   return form;
 }
 function sellForm() {
-  const t = T[lang];
+  const t = T(), e = editing || {};
   const files = el("input", { type: "file", accept: "image/*", multiple: true });
-  const d = field("description"); d.required = false;
-  const form = el("form", {}, el("label", { textContent: t.photos }, files), field("brand"), field("model"), field("price", "number"),
-    select("condition", [["used", t.used], ["new", t.new]]), select("wilaya", W.map((w, i) => [i + 1, `${i + 1} - ${w[lang === "ar" ? 1 : 0]}`])),
-    field("city"), field("phone", "tel"), d, el("button", { textContent: editing ? t.save : t.publish }));
-  form.onsubmit = (e) => {
-    e.preventDefault();
+  const form = el("form", {}, el("label", { textContent: t.photos }, files), input("title", "text", e.title), select("category", catOptions(), e.category),
+    input("brand", "text", e.brand, false), input("model", "text", e.model, false), input("price", "number", e.price),
+    select("currency", ["DZD", "EUR", "USD"].map((c) => [c, c]), e.currency), select("condition", ["new", "likenew", "used"].map((c) => [c, t[c]]), e.condition),
+    select("wilaya", [[0, t.wilaya], ...wOptions()], e.wilaya), input("city", "text", e.city), input("phone", "tel", e.phone),
+    input("delivery", "text", e.delivery, false), el("textarea", { name: "description", placeholder: t.description, value: e.description || "" }), el("button", { textContent: t.publish }));
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
     run(async () => {
       const images = files.files.length ? await Promise.all([...files.files].slice(0, 3).map(shrink)) : editing?.images;
       await api("listings", { ...Object.fromEntries(new FormData(form)), images, id: editing?.id });
@@ -63,22 +117,40 @@ function sellForm() {
   return form;
 }
 function list() {
-  const box = el("div");
+  const t = T(), box = el("div");
   const fill = () => {
-    const found = items.filter((l) => (tab === "me" ? l.mine : l.status === "active") && `${l.brand} ${l.model} ${W[l.wilaya - 1].join(" ")}`.toLowerCase().includes(q.toLowerCase()));
-    box.replaceChildren(...(found.length ? found.map(card) : [el("p", { textContent: T[lang].empty })]));
+    let found = items.filter((l) => (tab === "me" ? l.mine : l.status === "active") && (tab !== "favs" || l.fav));
+    if (tab === "home") {
+      const q = (f.q || "").toLowerCase();
+      found = found.filter((l) => `${l.title} ${l.brand} ${l.model} ${l.city} ${l.wilaya ? W[l.wilaya - 1].join(" ") : ""}`.toLowerCase().includes(q) &&
+        ["category", "condition", "currency", "wilaya"].every((k) => !f[k] || String(l[k]) === f[k]) &&
+        (!f.min || l.price >= +f.min) && (!f.max || l.price <= +f.max));
+      if (f.sort) found.sort((a, b) => (f.sort === "cheap" ? a.price - b.price : b.price - a.price));
+    }
+    box.replaceChildren(...(found.length ? found.map(card) : [el("p", { textContent: t.empty })]));
   };
   fill();
-  return [tab === "home" && el("input", { placeholder: T[lang].search, value: q, oninput: (e) => { q = e.target.value; fill(); } }),
-    tab === "me" && el("h2", { textContent: user.name }),
-    tab === "me" && button(T[lang].logout, () => run(async () => { await api("logout", {}); tab = "home"; await load(); })), box].filter(Boolean);
+  const bind = (node, key) => { node.value = f[key] || ""; node.oninput = () => { f[key] = node.value; fill(); }; return node; };
+  const any = (label) => [["", label]];
+  const filters = tab === "home" && el("div", { className: "filters" },
+    bind(el("input", { placeholder: t.search }), "q"), bind(select("category", [...any(t.category), ...catOptions()]), "category"),
+    bind(select("condition", [...any(t.all), ...["new", "likenew", "used"].map((c) => [c, t[c]])]), "condition"),
+    bind(select("wilaya", [...any(t.wilaya), ...wOptions()]), "wilaya"), bind(select("currency", [...any(t.price), ["DZD", "DZD"], ["EUR", "EUR"], ["USD", "USD"]]), "currency"),
+    bind(el("input", { type: "number", placeholder: t.min }), "min"), bind(el("input", { type: "number", placeholder: t.max }), "max"),
+    bind(select("sort", [...any(t.newest), ["cheap", t.cheap], ["dear", t.dear]]), "sort"), button(t.clear, () => { f = {}; draw(); }));
+  return [filters, tab === "me" && el("h2", { textContent: user.name }),
+    tab === "me" && button(t.logout, () => run(async () => { await api("logout", {}); tab = "home"; await load(); })), box,
+    tab === "home" && el("small", { textContent: t.about })].filter(Boolean);
 }
+function go(k) { tab = k; editing = null; draw(); }
 function draw() {
-  const t = T[lang];
+  const t = T();
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  $("lang").textContent = lang === "ar" ? "Français" : "العربية";
-  $("view").replaceChildren(...(tab !== "home" && !user ? [authForm()] : tab === "sell" ? [sellForm()] : list()));
-  $("nav").replaceChildren(...["home", "sell", "me"].map((k) => Object.assign(button(t[k], () => { tab = k; editing = null; draw(); }), { className: tab === k ? "on" : "" })));
+  $("lang").textContent = { ar: "Français", fr: "English", en: "العربية" }[lang];
+  const view = tab === "cats" ? CATS.map((c, i) => button(c[L.indexOf(lang)], () => { f = { category: String(i) }; go("home"); }))
+    : ["sell", "favs", "me"].includes(tab) && !user ? [authForm()] : tab === "sell" ? [sellForm()] : list();
+  $("view").replaceChildren(...view);
+  $("nav").replaceChildren(...["home", "cats", "sell", "favs", "me"].map((k) => Object.assign(button(t[k], () => go(k)), { className: (tab === k ? "on " : "") + k })));
 }
-$("lang").onclick = () => { lang = lang === "ar" ? "fr" : "ar"; localStorage.setItem("lang", lang); draw(); };
+$("lang").onclick = () => { lang = L[(L.indexOf(lang) + 1) % 3]; localStorage.setItem("lang", lang); draw(); };
 load();
