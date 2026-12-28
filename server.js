@@ -104,6 +104,9 @@ app.post("/api/action", auth(async (req, res) => {
   return r.rowCount ? res.json({ ok: true }) : res.status(403).json({ error: "forbidden" });
 }));
 
+// Proves to Android that the APK belongs to this site (hides the address bar). Public data.
+app.get("/.well-known/assetlinks.json", (req, res) => res.json([{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.onrender.market_zone.twa","sha256_cert_fingerprints":["C0:92:2A:54:6B:9C:0D:0A:4B:8B:C8:31:D0:B3:61:2E:2D:49:8D:31:25:F7:0B:59:4B:B9:36:AB:5F:D3:CD:FF"]}}]));
+
 for (const f of ["index.html", "app.js", "style.css", "manifest.webmanifest", "icon-192.png", "icon-512.png"])
   app.get(f === "index.html" ? "/" : "/" + f, (req, res) => res.sendFile(path.join(__dirname, f)));
 
