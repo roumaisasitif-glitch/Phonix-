@@ -50,7 +50,8 @@ password|كلمة المرور (8 على الأقل)|Mot de passe (8 min.)|Passw
 empty|لا توجد إعلانات|Aucune annonce|No listings
 error|تعذر تنفيذ العملية، تحقق من الحقول|Échec, vérifiez les champs|Failed, check the fields
 about|Market Zone منصة تربط البائعين بالمشترين، ولا تملك المنتجات ولا تتحقق من البائعين.|Market Zone met en relation acheteurs et vendeurs. Elle ne possède pas les produits et ne vérifie pas les vendeurs.|Market Zone connects buyers and sellers. It does not own the products or verify sellers.`.split("\n").map((r) => r.split("|"));
-let lang = localStorage.getItem("lang") || "ar", tab = "home", user = null, items = [], editing = null, f = {};
+let lang = localStorage.getItem("lang") || "ar", tab = "home", user = null, items = [], editing = null, f = {}, open = +new URLSearchParams(location.search).get("ad") || 0, chat = null, msgs = [], reports = [];
+const tr = (s) => s.split("|")[L.indexOf(lang)];
 const T = () => Object.fromEntries(S.map((r) => [r[0], r[L.indexOf(lang) + 1]]));
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
@@ -76,6 +77,19 @@ const wOptions = () => W.map((w, i) => [i + 1, `${i + 1} - ${w[lang === "ar" ? 1
 const place = (l) => [l.city, l.wilaya ? W[l.wilaya - 1][lang === "ar" ? 1 : 0] : ""].filter(Boolean).join(" · ");
 
 function card(l) {
+  return el("article", { className: "mini", onclick: () => { open = l.id; draw(); scrollTo(0, 0); } },
+    el("img", { src: l.images[0], alt: l.title, loading: "lazy" }), el("h3", { textContent: l.title }),
+    el("strong", { textContent: `${l.price.toLocaleString("fr-FR")} ${l.currency}` }), el("small", { textContent: place(l) }));
+}
+function whatsapp(l) {
+  const p = l.phone.startsWith("+") ? l.phone.slice(1) : l.phone.startsWith("0") && l.currency === "DZD" ? "213" + l.phone.slice(1) : "";
+  return p && el("a", { href: `https://wa.me/${p}?text=${encodeURIComponent("Market Zone: " + l.title)}`, target: "_blank", rel: "noopener", textContent: "WhatsApp" });
+}
+const share = async (l) => {
+  const url = `${location.origin}/?ad=${l.id}`;
+  try { if (navigator.share) await navigator.share({ title: l.title, url }); else { await navigator.clipboard.writeText(url); $("note").textContent = url; } } catch {}
+};
+function detail(l) {
   const t = T();
   return el("article", {},
     el("div", { className: "photos" }, ...l.images.map((src) => el("img", { src, alt: l.title, loading: "lazy" }))),
@@ -83,10 +97,12 @@ function card(l) {
     el("strong", { textContent: `${l.price.toLocaleString("fr-FR")} ${l.currency}` }),
     el("small", { textContent: [CATS[l.category][L.indexOf(lang)], t[l.condition], place(l), l.seller, l.status !== "active" && t[l.status]].filter(Boolean).join(" · ") }),
     el("p", { textContent: [l.brand, l.model, l.description, l.delivery].filter(Boolean).join(" — ") }),
-    el("a", { href: "tel:" + l.phone, textContent: t.call }),
+    el("a", { href: "tel:" + l.phone, textContent: t.call }), whatsapp(l),
+    !l.mine && button(tr("مراسلة البائع|Écrire au vendeur|Message seller"), () => { if (!user) { open = 0; return go("me"); } chat = { listing: l.id, title: l.title }; openChat(); }),
+    l.status === "active" && button(tr("مشاركة|Partager|Share"), () => share(l)),
     button((l.fav ? "♥ " : "♡ ") + t.fav, () => user ? send("favorite", { id: l.id, on: !l.fav }) : go("me")),
     !l.mine && button(t.report, () => { if (!user) return go("me"); const reason = prompt(t.why); if (reason) run(async () => { await api("report", { id: l.id, reason }); $("note").textContent = t.sent; }); }),
-    l.mine && button(t.edit, () => { editing = l; tab = "sell"; draw(); }),
+    l.mine && button(t.edit, () => { editing = l; open = 0; tab = "sell"; draw(); }),
     l.mine && button(l.status === "active" ? t.pause : t.active, () => send("action", { id: l.id, action: l.status === "active" ? "paused" : "active" })),
     l.mine && l.status !== "sold" && button(t.sold, () => send("action", { id: l.id, action: "sold" })),
     l.mine && button(t.del, () => confirm(t.sure) && send("action", { id: l.id, action: "delete" })));
@@ -95,7 +111,15 @@ function authForm() {
   const t = T();
   const form = el("form", {}, input("name", "text", "", false), input("email", "email"), input("password", "password"));
   const go2 = (url) => run(async () => { await api(url, Object.fromEntries(new FormData(form))); await load(); });
-  form.append(button(t.login, () => go2("login")), button(t.register, () => go2("register")));
+  const forgot = button(tr("نسيت كلمة السر؟|Mot de passe oublié ?|Forgot password?"), () => run(async () => {
+    const email = form.elements.email.value;
+    if (!email) return form.elements.email.focus();
+    await api("forgot", { email });
+    const code = prompt(tr("الرمز الذي وصل إلى بريدك|Code reçu par e-mail|Code from your email"));
+    const password = code && prompt(t.password);
+    if (password) { await api("reset", { email, code, password }); $("note").textContent = "✓"; }
+  }));
+  form.append(button(t.login, () => go2("login")), button(t.register, () => go2("register")), forgot);
   return form;
 }
 function sellForm() {
@@ -106,6 +130,25 @@ function sellForm() {
     select("currency", ["DZD", "EUR", "USD"].map((c) => [c, c]), e.currency), select("condition", ["new", "likenew", "used"].map((c) => [c, t[c]]), e.condition),
     select("wilaya", [[0, t.wilaya], ...wOptions()], e.wilaya), input("city", "text", e.city), input("phone", "tel", e.phone),
     input("delivery", "text", e.delivery, false), el("textarea", { name: "description", placeholder: t.description, value: e.description || "" }), el("button", { textContent: t.publish }));
+  const A = { ar: ["✨ تحليل بالذكاء الاصطناعي", "اختر صورة أولًا", "جارٍ التحليل…", "تعذر التحليل، حاول لاحقًا", "تُرسل الصور إلى Google لتحليلها. راجع النتيجة، فقد تخطئ."],
+    fr: ["✨ Analyser avec l’IA", "Choisissez d’abord une photo", "Analyse…", "Analyse impossible, réessayez plus tard", "Les photos sont envoyées à Google. Vérifiez le résultat, il peut être faux."],
+    en: ["✨ Analyse with AI", "Choose a photo first", "Analysing…", "Analysis failed, try later", "Photos are sent to Google. Check the result, it can be wrong."] }[lang];
+  const result = el("p", { textContent: A[4] });
+  const ai = button(A[0], async () => {
+    const images = files.files.length ? await Promise.all([...files.files].slice(0, 3).map(shrink)) : editing?.images;
+    if (!images) { result.textContent = A[1]; return; }
+    ai.disabled = true; result.textContent = A[2];
+    try {
+      const x = form.elements;
+      const out = await api("analyze", { images, lang, title: x.title.value, brand: x.brand.value, model: x.model.value });
+      if (!x.title.value) { x.title.value = out.title; x.category.value = out.category; }
+      if (!x.description.value) x.description.value = out.description;
+      result.textContent = [out.description, ...out.checks.map((c) => "• " + c), A[4]].join("\n");
+    } catch { result.textContent = A[3]; }
+    ai.disabled = false;
+  });
+  result.style.whiteSpace = "pre-line";
+  files.parentNode.after(ai, result);
   form.onsubmit = (ev) => {
     ev.preventDefault();
     run(async () => {
@@ -117,7 +160,7 @@ function sellForm() {
   return form;
 }
 function list() {
-  const t = T(), box = el("div");
+  const t = T(), box = el("div", { className: "grid" });
   const fill = () => {
     let found = items.filter((l) => (tab === "me" ? l.mine : l.status === "active") && (tab !== "favs" || l.fav));
     if (tab === "home") {
@@ -139,17 +182,46 @@ function list() {
     bind(el("input", { type: "number", placeholder: t.min }), "min"), bind(el("input", { type: "number", placeholder: t.max }), "max"),
     bind(select("sort", [...any(t.newest), ["cheap", t.cheap], ["dear", t.dear]]), "sort"), button(t.clear, () => { f = {}; draw(); }));
   return [filters, tab === "me" && el("h2", { textContent: user.name }),
+    tab === "me" && button(tr("الرسائل|Messages|Messages"), () => { chat = null; openChat(); }),
+    tab === "me" && user.admin && button(tr("الإدارة (البلاغات)|Administration|Admin reports"), openAdmin),
     tab === "me" && button(t.logout, () => run(async () => { await api("logout", {}); tab = "home"; await load(); })), box,
     tab === "home" && el("small", { textContent: t.about })].filter(Boolean);
 }
-function go(k) { tab = k; editing = null; draw(); }
+function go(k) { tab = k; editing = null; open = 0; draw(); }
+const openChat = () => run(async () => { msgs = await api("messages"); tab = "chat"; open = 0; draw(); });
+const openAdmin = () => run(async () => { reports = await api("admin"); tab = "admin"; draw(); });
+const same = (a, b) => a.listing_id === b.listing && (!b.other || a.other === b.other);
+function chatView() {
+  if (!chat) {
+    const last = new Map(msgs.map((m) => [m.listing_id + ":" + m.other, m]));
+    return [...last.values()].reverse().map((m) => button(`${m.name} · ${m.title}: ${m.body.slice(0, 30)}`, () => { chat = { listing: m.listing_id, other: m.other, title: m.title }; draw(); }));
+  }
+  const box = el("div", { className: "chat" });
+  const fill = () => box.replaceChildren(...msgs.filter((m) => same(m, chat)).map((m) => el("p", { className: m.mine ? "mine" : "", textContent: m.body, title: new Date(m.at).toLocaleString() })));
+  const text = el("input", { placeholder: tr("اكتب رسالة|Votre message|Your message"), maxLength: 500, required: true });
+  const form = el("form", {}, text, el("button", { textContent: tr("إرسال|Envoyer|Send") }));
+  form.onsubmit = (e) => { e.preventDefault(); run(async () => { await api("messages", { listing: chat.listing, to: chat.other, body: text.value }); text.value = ""; msgs = await api("messages"); fill(); }); };
+  fill();
+  const timer = setInterval(async () => { if (!box.isConnected) return clearInterval(timer); try { msgs = await api("messages"); fill(); } catch {} }, 5000);
+  return [el("h2", { textContent: chat.title }), box, form];
+}
+const adminView = () => reports.length ? reports.map((r) => el("article", {}, el("h3", { textContent: r.title }), el("p", { textContent: r.reasons }),
+  button(T().del, () => confirm(T().sure) && run(async () => { await api("admin", { id: r.id, action: "delete" }); await openAdmin(); })),
+  button(tr("تجاهل|Ignorer|Dismiss"), () => run(async () => { await api("admin", { id: r.id, action: "dismiss" }); await openAdmin(); })))) : [el("p", { textContent: "—" })];
+function detailView() {
+  const box = el("div");
+  const show = (l) => box.replaceChildren(l ? detail(l) : el("p", { textContent: T().empty }));
+  const l = items.find((x) => x.id === open);
+  if (l) show(l); else run(async () => show((await api("listings?id=" + open))[0]));
+  return [button("← " + T().home, () => { open = 0; history.replaceState(null, "", "/"); draw(); }), box];
+}
 function draw() {
   const t = T();
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $("lang").textContent = { ar: "Français", fr: "English", en: "العربية" }[lang];
   const view = tab === "cats" ? CATS.map((c, i) => button(c[L.indexOf(lang)], () => { f = { category: String(i) }; go("home"); }))
     : ["sell", "favs", "me"].includes(tab) && !user ? [authForm()] : tab === "sell" ? [sellForm()] : list();
-  $("view").replaceChildren(...view);
+  $("view").replaceChildren(...(open ? detailView() : tab === "chat" ? chatView() : tab === "admin" ? adminView() : view));
   $("nav").replaceChildren(...["home", "cats", "sell", "favs", "me"].map((k) => Object.assign(button(t[k], () => go(k)), { className: (tab === k ? "on " : "") + k })));
 }
 $("lang").onclick = () => { lang = L[(L.indexOf(lang) + 1) % 3]; localStorage.setItem("lang", lang); draw(); };
